@@ -48,7 +48,7 @@ internal sealed class DeviceState
 
     public void Trim()
     {
-        // Leave spare capacity and only reclaim after a substantial drop.
+        // Reclaim capacity only after a substantial drop.
         var capacity = readings.EnsureCapacity(0);
         if (capacity > 1024 && Count < capacity / 4)
             readings.TrimExcess();

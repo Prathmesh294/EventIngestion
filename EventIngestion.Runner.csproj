@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <IsPackable>false</IsPackable>
+    <RunCommand>dotnet</RunCommand>
+    <RunWorkingDirectory>$(MSBuildProjectDirectory)/src/EventIngestion.Api</RunWorkingDirectory>
+    <RunArguments>run --project EventIngestion.Api.csproj --configuration "$(Configuration)" --no-build --no-launch-profile --</RunArguments>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="src/EventIngestion.Api/EventIngestion.Api.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "EventIngestion": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5080"
+    }
+  }
+}

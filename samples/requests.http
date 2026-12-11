@@ -1,0 +1,50 @@
+@base = http://localhost:5080
+
+### Successful ingestion
+POST {{base}}/api/readings
+Content-Type: application/json
+
+[
+  {"deviceId":"sensor-0042","timestamp":"{{$datetime iso8601 -2 s}}","value":21.5},
+  {"deviceId":"sensor-0042","timestamp":"{{$datetime iso8601 -1 s}}","value":24.5}
+]
+
+### Query an existing device after the first POST
+GET {{base}}/api/devices/sensor-0042/aggregates
+
+### Query an unknown device
+GET {{base}}/api/devices/unknown/aggregates
+
+### Multiple devices
+POST {{base}}/api/readings
+Content-Type: application/json
+
+[
+  {"deviceId":"sensor-0043","timestamp":"{{$datetime iso8601 -2 s}}","value":35.2},
+  {"deviceId":"sensor-0044","timestamp":"{{$datetime iso8601 -2 s}}","value":-8}
+]
+
+### Semantic rejections
+POST {{base}}/api/readings
+Content-Type: application/json
+
+[
+  {"deviceId":" ","timestamp":"{{$datetime iso8601 -2 s}}","value":1},
+  {"deviceId":"sensor-0042","timestamp":"invalid","value":3},
+  {"deviceId":"sensor-0042","timestamp":"{{$datetime iso8601 -2 s}}","value":"NaN"}
+]
+
+### Empty batch
+POST {{base}}/api/readings
+Content-Type: application/json
+
+[]
+
+### Out-of-order readings
+POST {{base}}/api/readings
+Content-Type: application/json
+
+[
+  {"deviceId":"out-of-order","timestamp":"{{$datetime iso8601 -1 s}}","value":12},
+  {"deviceId":"out-of-order","timestamp":"{{$datetime iso8601 -60 s}}","value":12}
+]

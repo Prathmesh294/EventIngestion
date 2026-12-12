@@ -4,13 +4,16 @@ EventIngestion is a .NET 10 HTTP service for a simulated fleet of approximately 
 
 ## Build and run
 
-Install the .NET 10 SDK and Git. From the folder containing `EventIngestion.sln`:
+Open PowerShell in the repository root, where `EventIngestion.sln` and `EventIngestion.Runner.csproj` are located. Check that the .NET 10 SDK is available, then start the API:
 
 ```powershell
+dotnet --version
 dotnet run
 ```
 
-Open [Swagger UI](http://localhost:5080/swagger) to explore and try the endpoints. The [OpenAPI document](http://localhost:5080/openapi/v1.json) is also available directly.
+Keep this terminal open. Once the console shows `Now listening on: http://localhost:5080`, open [Swagger UI](http://localhost:5080/swagger) to explore and try the endpoints. The [OpenAPI document](http://localhost:5080/openapi/v1.json) is also available directly.
+
+To launch the API project directly from the repository root, you can also run `dotnet run --project src/EventIngestion.Api -- --urls http://localhost:5080`.
 
 For a Release build and the full test suite, select the solution explicitly:
 
@@ -27,22 +30,37 @@ dotnet test EventIngestion.sln -c Release --no-build
 | `POST /api/readings` | Streams a UTF-8 JSON array of up to 50,000 elements. HTTP 200 includes `received`, `accepted` and `rejected`, including for an empty array. |
 | `GET /api/devices/{deviceId}/aggregates` | Returns the current count, minimum, maximum and average. Returns HTTP 404 when the device has no active observations. Percent-encode the device ID as one path segment. |
 
-Each reading has a case-sensitive `deviceId`, an ISO-8601 `timestamp` with an explicit UTC offset or `Z`, and a JSON number `value`. The following has illustrative timestamps. For a live request use [samples/requests.http](samples/requests.http) or generate current timestamps using the commands below.
+Each reading has a case-sensitive `deviceId`, an ISO-8601 `timestamp` with an explicit UTC offset or `Z`, and a JSON number `value`.
 
-```json
-[
-  {"deviceId":"sensor-0042","timestamp":"2026-12-10T09:00:01Z","value":21.5},
-  {"deviceId":"sensor-0042","timestamp":"2026-12-10T09:00:03Z","value":24.5}
-]
+### POST readings
+
+Paste this block into a second PowerShell terminal. It generates two current UTC timestamps, then sends the JSON array to the API.
+
+```powershell
+$now = [DateTime]::UtcNow
+$readings = @(
+    @{ deviceId = 'sensor-0042'; timestamp = $now.AddSeconds(-2).ToString('o'); value = 21.5 }
+    @{ deviceId = 'sensor-0042'; timestamp = $now.AddSeconds(-1).ToString('o'); value = 24.5 }
+)
+ConvertTo-Json -InputObject $readings -Compress |
+    curl.exe --silent --show-error --fail-with-body -H "Content-Type: application/json" --data-binary '@-' http://localhost:5080/api/readings
 ```
 
-When both readings are within the active window, POST returns:
+Expected response for the batch:
 
 ```json
 {"received":2,"accepted":2,"rejected":0}
 ```
 
-A GET for that device returns:
+### GET device aggregates
+
+Run this within five minutes of the POST:
+
+```powershell
+curl.exe --silent --show-error --fail-with-body http://localhost:5080/api/devices/sensor-0042/aggregates
+```
+
+Expected response if the device has no other active readings:
 
 ```json
 {"deviceId":"sensor-0042","count":2,"min":21.5,"max":24.5,"average":23}
@@ -57,9 +75,9 @@ Malformed JSON, invalid document shape and excess elements return HTTP 400 with 
 Use VS Code REST Client for the dynamic examples in [samples/requests.http](samples/requests.http). From another terminal while the API is running:
 
 ```powershell
-dotnet run -c Release --no-build --project samples/SampleDataGenerator -- generate 1000 readings.json
+dotnet run -c Release --project samples/SampleDataGenerator -- generate 1000 readings.json
 curl.exe --fail-with-body -H "Content-Type: application/json" --data-binary "@readings.json" http://localhost:5080/api/readings
-dotnet run -c Release --no-build --project samples/SampleDataGenerator -- load 10000 http://localhost:5080 4 3
+dotnet run -c Release --project samples/SampleDataGenerator -- load 10000 http://localhost:5080 4 3
 ```
 
 The generator supports any batch size from 1 to 50,000. Submit a generated file within three minutes to keep all of its timestamps in the window. Load mode generates current timestamps for each request and reports accepted readings per second.

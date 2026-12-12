@@ -1,4 +1,4 @@
-using EventIngestion.Api.Controllers;
+using EventIngestion.Api.Interfaces;
 using EventIngestion.Api.Services;
 using EventIngestion.Api.Workers;
 using EventIngestion.Core;
@@ -36,7 +36,8 @@ builder.Services.AddOptions<IngestionOptions>()
 builder.Services.AddSingleton(sp => sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<IngestionOptions>>().Value);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<AggregationService>();
-builder.Services.AddSingleton<ReadingIngestionService>();
+builder.Services.AddSingleton<IReadingIngestionService, ReadingIngestionService>();
+builder.Services.AddSingleton<IDeviceAggregateService, DeviceAggregateService>();
 builder.Services.AddHostedService<ExpirationWorker>();
 
 var app = builder.Build();

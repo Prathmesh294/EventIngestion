@@ -1,3 +1,5 @@
+using EventIngestion.Api.Interfaces;
+using Microsoft.Net.Http.Headers;
 using System.Diagnostics;
 using System.Text.Json;
 using EventIngestion.Api.Serialization;
@@ -5,16 +7,43 @@ using EventIngestion.Core;
 
 namespace EventIngestion.Api.Services;
 
-public sealed partial class ReadingIngestionService(
-    AggregationService aggregation,
-    IngestionOptions options,
-    ILogger<ReadingIngestionService> logger)
+public sealed partial class ReadingIngestionService : IReadingIngestionService
 {
+    private readonly AggregationService aggregation;
+    private readonly IngestionOptions options;
+    private readonly ILogger<ReadingIngestionService> logger;
+
+    public ReadingIngestionService(
+        AggregationService aggregation,
+        IngestionOptions options,
+        ILogger<ReadingIngestionService> logger)
+    {
+        this.aggregation = aggregation;
+        this.options = options;
+        this.logger = logger;
+    }
+
     internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         MaxDepth = 16,
         Converters = { new ReadingConverter() }
     };
+
+    public Task<BatchOutcome> IngestAsync(Stream body, string? contentType, long? contentLength,
+        CancellationToken cancellationToken)
+    {
+        if (contentLength > IngestionOptions.BodyLimitBytes)
+            return Task.FromResult(new BatchOutcome(default, StatusCodes.Status413PayloadTooLarge,
+                "Request body exceeds 32 MiB.", IncludeCounts: false));
+
+        if (!MediaTypeHeaderValue.TryParse(contentType, out var mediaType) ||
+            !mediaType.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase) ||
+            (mediaType.Charset.HasValue && !HeaderUtilities.RemoveQuotes(mediaType.Charset).Equals("utf-8", StringComparison.OrdinalIgnoreCase)))
+            return Task.FromResult(new BatchOutcome(default, StatusCodes.Status415UnsupportedMediaType,
+                "Send UTF-8 application/json.", IncludeCounts: false));
+
+        return ProcessAsync(body, cancellationToken);
+    }
 
     public async Task<BatchOutcome> ProcessAsync(Stream body, CancellationToken cancellationToken = default)
     {
@@ -74,4 +103,5 @@ public sealed partial class ReadingIngestionService(
     private static partial void LogBatch(ILogger logger, int statusCode, int received, int accepted, int rejected, double elapsedMs);
 }
 
-public readonly record struct BatchOutcome(IngestionResult Counts, int StatusCode, string? Error = null);
+public readonly record struct BatchOutcome(IngestionResult Counts, int StatusCode,
+    string? Error = null, bool IncludeCounts = true);
